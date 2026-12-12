@@ -713,7 +713,7 @@ def write_opml(path: Path, cfg: dict):
 def write_index(path: Path, cfg: dict, feeds: list[tuple[str, str, int]], health: dict, now: dt.datetime):
     e = html.escape
     base = cfg["site"]["base_url"].rstrip("/")
-    rows = "".join(f'<li><a href="{base}/{f}">{e(t)}</a> <code>{base}/{f}</code> — {n} items</li>' for f, t, n in feeds)
+    rows = "".join(f'<li><a href="{f}">{e(t)}</a> <code>{base}/{f}</code> — {n} items</li>' for f, t, n in feeds)
     hrows = "".join(
         f"<tr><td>{e(n)}</td><td class='{e(h['status'])}'>{e(h['status'])}</td><td>{h.get('items', 0)}</td>"
         f"<td>{e(h.get('last_ok') or '-')}</td><td>{e((h.get('error') or '')[:160])}</td></tr>"
@@ -725,7 +725,7 @@ code{{font-size:12px;color:#666}}table{{border-collapse:collapse;width:100%;font
 td,th{{border-bottom:1px solid #eee;padding:4px 6px;text-align:left}}.error{{color:#b00}}.ok{{color:#070}}
 .skipped{{color:#888}}</style>
 <h1>{e(cfg['site']['title'])}</h1><p>Updated {iso(now)}. Subscribe to any of these in your feed reader:</p>
-<ul>{rows}<li><a href="{base}/sources.opml">sources.opml</a> — raw source list for import</li></ul>
+<ul>{rows}<li><a href="sources.opml">sources.opml</a> — raw source list for import</li></ul>
 <h2>Source health</h2><table><tr><th>Source</th><th>Status</th><th>New</th><th>Last OK</th><th>Error</th></tr>{hrows}</table>
 </html>""")
 
