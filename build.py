@@ -444,12 +444,17 @@ class Scorer:
         for name, t in self.topics.items():
             kw, matched = 0.0, []
             for rx, w, label in t["patterns"]:
-                if rx.search(it.title):
+                m = rx.search(it.title)
+                if m:
                     kw += 2 * w
-                    matched.append(label)
-                elif rx.search(body):
-                    kw += w
-                    matched.append(label)
+                else:
+                    m = rx.search(body)
+                    if m:
+                        kw += w
+                if m:
+                    word = m.group(0).strip()
+                    if word.lower() not in (x.lower() for x in matched):
+                        matched.append(word)
             home = any(name in s.get("topics", []) and not s.get("require_match") for s in srcs)
             threshold = min(s.get("min_score", t["min_score"]) for s in srcs)
             score = kw + (self.home_bonus if home else 0) + boost
@@ -613,6 +618,160 @@ def sub(parent, tag, _text=None, **attrs):
     return el
 
 
+PAGE_CSS = """
+:root{--bg:#f6f4ef;--card:#fffdf8;--text:#2b2a27;--muted:#6d6b66;--faint:#9b9891;--line:#e7e2d8;
+--accent:#2d5b86;--chip1:#e3eee4;--chip1t:#2e6338;--chip2:#e2ebf5;--chip2t:#2a4f7a;--chip3:#f1e8dc;--chip3t:#7a5527;
+--serif:Charter,"Bitstream Charter","Iowan Old Style","Sitka Text",Cambria,Georgia,serif;
+--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif}
+@media(prefers-color-scheme:dark){:root{--bg:#18191c;--card:#202125;--text:#dddcd6;--muted:#a4a29b;--faint:#7c7a74;
+--line:#303136;--accent:#8db7e2;--chip1:#24342a;--chip1t:#9fcfaa;--chip2:#223042;--chip2t:#a6c5e8;--chip3:#3a3024;--chip3t:#dcbb8c}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.65 var(--sans);-webkit-font-smoothing:antialiased}
+.wrap{max-width:720px;margin:0 auto;padding:2.2rem 1.25rem 4rem}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline;text-underline-offset:3px}
+header .site{font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin:0}
+header .site a{color:inherit}
+h1{font-family:var(--serif);font-weight:600;font-size:2rem;line-height:1.2;margin:.3rem 0 .4rem}
+.lede{color:var(--muted);margin:0 0 1.3rem}
+nav.tabs{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 1rem}
+nav.tabs a{font-size:.88rem;padding:.3rem .8rem;border-radius:999px;border:1px solid var(--line);color:var(--muted);background:var(--card)}
+nav.tabs a:hover{text-decoration:none;color:var(--text)}
+nav.tabs a.on{background:var(--text);border-color:var(--text);color:var(--bg)}
+.tools{display:flex;gap:.6rem;align-items:center;margin-bottom:1.6rem}
+.tools input{flex:1;font:inherit;font-size:.95rem;padding:.55rem .85rem;border-radius:10px;border:1px solid var(--line);
+background:var(--card);color:var(--text);outline:none}
+.tools input:focus{border-color:var(--accent)}
+.tools a{font-size:.85rem;white-space:nowrap;color:var(--muted)}
+h2.day{font-size:.8rem;letter-spacing:.07em;text-transform:uppercase;color:var(--faint);font-weight:600;
+margin:2.2rem 0 .6rem;padding-bottom:.4rem;border-bottom:1px solid var(--line)}
+article{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.05rem 1.25rem;margin:.75rem 0}
+article .meta{font-size:.8rem;color:var(--faint);display:flex;flex-wrap:wrap;gap:.35rem .5rem;align-items:center}
+article .meta .src{color:var(--muted);font-weight:600}
+.chip{font-size:.7rem;font-weight:600;padding:.08rem .5rem;border-radius:999px;background:var(--chip3);color:var(--chip3t)}
+.chip.t0{background:var(--chip1);color:var(--chip1t)}.chip.t1{background:var(--chip2);color:var(--chip2t)}
+article h3{font-family:var(--serif);font-size:1.22rem;line-height:1.35;font-weight:600;margin:.35rem 0 .35rem}
+article h3 a{color:var(--text)}article h3 a:hover{color:var(--accent);text-decoration:none}
+article .sum{color:var(--muted);margin:.2rem 0 0;font-size:.96rem}
+details{margin-top:.6rem;font-size:.86rem;color:var(--muted)}
+details summary{cursor:pointer;color:var(--faint);list-style:none}details summary::-webkit-details-marker{display:none}
+details summary:hover{color:var(--accent)}
+details ul{margin:.5rem 0 .2rem;padding-left:1.1rem}details li{margin:.25rem 0}
+.why{color:var(--faint);font-size:.8rem;margin:.4rem 0 0}
+ol.digest{padding-left:1.3rem}ol.digest li{margin:.9rem 0}ol.digest li a{font-family:var(--serif);font-size:1.08rem;
+font-weight:600;color:var(--text)}ol.digest .meta{font-size:.78rem;color:var(--faint)}
+ol.digest p{margin:.15rem 0 0;color:var(--muted);font-size:.93rem}
+.feeds{display:grid;gap:.75rem}.feeds article{margin:0}.feeds article h3{margin-top:0}
+.url{display:flex;gap:.5rem;align-items:center;margin-top:.55rem}
+.url code{flex:1;font-size:.78rem;color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:8px;
+padding:.35rem .6rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button{font:inherit;font-size:.78rem;padding:.35rem .75rem;border-radius:8px;border:1px solid var(--line);background:var(--card);
+color:var(--muted);cursor:pointer}button:hover{color:var(--text);border-color:var(--faint)}
+table{border-collapse:collapse;width:100%;font-size:.82rem;margin-top:.6rem}
+td,th{border-bottom:1px solid var(--line);padding:.4rem .4rem;text-align:left;vertical-align:top}th{color:var(--faint);font-weight:600}
+.st-error{color:#c0392b}.st-ok{color:#3a7d44}.st-skipped,.st-not-modified{color:var(--faint)}
+.empty{color:var(--faint);text-align:center;padding:2rem 0}footer{margin-top:3rem;font-size:.78rem;color:var(--faint)}
+"""
+
+FILTER_JS = """<script>
+const q=document.getElementById('q');
+q&&q.addEventListener('input',()=>{const v=q.value.toLowerCase().trim();
+document.querySelectorAll('[data-t]').forEach(a=>a.hidden=v&&!a.dataset.t.includes(v));
+document.querySelectorAll('section.day').forEach(s=>s.hidden=!s.querySelector('[data-t]:not([hidden])'));});
+document.querySelectorAll('button[data-copy]').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(b.dataset.copy)
+.then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1500)})});
+</script>"""
+
+
+def day_label(d: dt.date, today: dt.date) -> str:
+    if d == today:
+        return f"Today · {d:%a %d %b}"
+    if d == today - dt.timedelta(days=1):
+        return f"Yesterday · {d:%a %d %b}"
+    return f"{d:%A %d %B}"
+
+
+def page_shell(cfg: dict, title: str, lede: str, active: str, body: str, rss: str | None, now: dt.datetime,
+               search: bool = True) -> str:
+    e = html.escape
+    site = cfg["site"]["title"]
+    tabs = [(f"{k}.html", v.get("short", k.replace("-", " ").title())) for k, v in cfg["topics"].items()]
+    tabs += [("all.html", "Everything"), ("digest.html", "Daily digest"), ("index.html", "Feeds & setup")]
+    nav = "".join(f'<a href="{h}"{" class=on" if h == active else ""}>{e(t)}</a>' for h, t in tabs)
+    tools = ""
+    if search:
+        rss_link = f'<a href="{e(rss)}">RSS feed</a>' if rss else ""
+        tools = f'<div class="tools"><input id="q" type="search" placeholder="Filter by word, source or person…" ' \
+                f'aria-label="Filter">{rss_link}</div>'
+    alt = f'<link rel="alternate" type="application/atom+xml" href="{e(rss)}">' if rss else ""
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)} · {e(site)}</title>{alt}
+<style>{PAGE_CSS}</style></head><body><div class="wrap">
+<header><p class="site"><a href="index.html">{e(site)}</a></p><h1>{e(title)}</h1><p class="lede">{e(lede)}</p></header>
+<nav class="tabs">{nav}</nav>{tools}<main>{body}</main>
+<footer>Updated {now:%d %b %Y, %H:%M} UTC</footer></div>{FILTER_JS}</body></html>"""
+
+
+def card_html(it: Item, ev: dict, sources: dict, topic_order: list[str], topic_names: dict) -> str:
+    e = html.escape
+    src = sources.get(it.sources[0], {}).get("label", it.sources[0])
+    extra = f" +{len(it.sources) - 1}" if len(it.sources) > 1 else ""
+    chips = "".join(f'<span class="chip t{topic_order.index(t) % 2 if t in topic_order else 9}">{e(topic_names.get(t, t))}</span>'
+                    for t in sorted(ev, key=lambda t: -ev[t]["rank"]))
+    author = f"<span>{e(it.author)}</span>" if it.author and it.kind != "social" else ""
+    kind = '<span class="chip">paper</span>' if it.kind == "paper" else ""
+    summary = it.summary
+    if it.kind == "social" and summary.startswith(it.title.split(": ", 1)[-1].rstrip("…")):
+        summary = summary[len(it.title.split(": ", 1)[-1].rstrip("…")):].strip()
+    sum_html = f'<p class="sum">{e(summary[:420])}</p>' if summary else ""
+    matched = sorted({m for v in ev.values() for m in v["matched"]})
+    why = f'<p class="why">Why it\'s here: {e(", ".join(matched) or "trusted source")} · score ' \
+          f'{max(v["rank"] for v in ev.values()):.0f} · via {e(", ".join(sources.get(s, {}).get("label", s) for s in it.sources))}</p>'
+    if it.mentions:
+        ms = sorted(it.mentions.values(), key=lambda m: -m.get("eng", 0))[:8]
+        li = "".join(f'<li><a href="{e(m["url"])}">{e(m["who"])}</a>: {e(m.get("text", "")[:200])}</li>' for m in ms)
+        n = len(it.mentions)
+        details = f'<details><summary>💬 Discussed by {n} {"person" if n == 1 else "people"}</summary><ul>{li}</ul>{why}</details>'
+    else:
+        details = f'<details><summary>Why it\'s here</summary>{why}</details>'
+    data = e(f"{it.title} {it.summary} {src} {it.author} " + " ".join(m["who"] for m in it.mentions.values()).lower(), quote=True).lower()
+    return (f'<article data-t="{data}"><div class="meta"><span class="src">{e(src)}{extra}</span>{author}{kind}{chips}</div>'
+            f'<h3><a href="{e(it.url)}">{e(it.title)}</a></h3>{sum_html}{details}</article>')
+
+
+def write_feed_page(path: Path, cfg: dict, title: str, lede: str, rss: str, entries: list[tuple[Item, dict]],
+                    sources: dict, now: dt.datetime):
+    tz = ZoneInfo(cfg.get("digest", {}).get("timezone", "UTC"))
+    today = now.astimezone(tz).date()
+    order = list(cfg["topics"])
+    names = {k: v.get("short", k.title()) for k, v in cfg["topics"].items()}
+    groups: dict[dt.date, list[str]] = {}
+    for it, ev in entries:
+        d = parse_iso(it.first_seen or it.published).astimezone(tz).date()
+        groups.setdefault(d, []).append(card_html(it, ev, sources, order, names))
+    body = "".join(f'<section class="day"><h2 class="day">{day_label(d, today)}</h2>{"".join(c)}</section>'
+                   for d, c in sorted(groups.items(), reverse=True)) or '<p class="empty">Nothing here yet.</p>'
+    path.write_text(page_shell(cfg, title, lede, path.name, body, rss, now), encoding="utf-8")
+
+
+def write_digest_page(path: Path, cfg: dict, days: list[tuple[dt.date, list]], sources: dict, now: dt.datetime):
+    e = html.escape
+    names = {k: v.get("short", k.title()) for k, v in cfg["topics"].items()}
+    secs = []
+    for d, top in days:
+        lis = []
+        for it, ev in top:
+            src = sources.get(it.sources[0], {}).get("label", it.sources[0])
+            disc = f" · 💬 {len(it.mentions)}" if it.mentions else ""
+            tags = " · ".join(names.get(t, t) for t in sorted(ev, key=lambda t: -ev[t]["rank"]))
+            data = e(f"{it.title} {it.summary} {src}".lower(), quote=True)
+            lis.append(f'<li data-t="{data}"><a href="{e(it.url)}">{e(it.title)}</a>'
+                       f'<div class="meta">{e(src)} · {e(tags)}{disc}</div><p>{e(it.summary[:220])}</p></li>')
+        secs.append(f'<section class="day"><h2 class="day">{d:%A %d %B}</h2><ol class="digest">{"".join(lis)}</ol></section>')
+    body = "".join(secs) or '<p class="empty">The first digest appears after the first full day of collecting.</p>'
+    path.write_text(page_shell(cfg, "Daily digest", "The day's most important items across all topics, one list per day.",
+                               "digest.html", body, "digest.xml", now), encoding="utf-8")
+
+
 def write_atom(path: Path, title: str, subtitle: str, self_url: str, site_url: str,
                entries: list[tuple[Item, dict]], sources: dict, now: dt.datetime):
     ET.register_namespace("", ATOM_NS)
@@ -660,6 +819,7 @@ def write_digest(path: Path, cfg: dict, scored: list[tuple[Item, dict]], sources
     sub(feed, "updated", iso(now))
     sub(feed, "link", rel="self", href=self_url)
     e = html.escape
+    blocks = []
     for d in sorted(by_day, reverse=True):
         top = sorted(by_day[d], key=lambda x: -max(v["rank"] for v in x[1].values()))[:per_day]
         rows = []
@@ -678,9 +838,11 @@ def write_digest(path: Path, cfg: dict, scored: list[tuple[Item, dict]], sources
         sub(en, "updated", iso(end))
         sub(sub(en, "author"), "name", "ai-radar")
         sub(en, "content", "<ol>" + "".join(rows) + "</ol>", type="html")
+        blocks.append((d, top))
     tree = ET.ElementTree(feed)
     ET.indent(tree, space=" ")
     tree.write(path, encoding="utf-8", xml_declaration=True)
+    return blocks
 
 
 def opml_urls(src: dict) -> list[tuple[str, str]]:
@@ -713,21 +875,28 @@ def write_opml(path: Path, cfg: dict):
 def write_index(path: Path, cfg: dict, feeds: list[tuple[str, str, int]], health: dict, now: dt.datetime):
     e = html.escape
     base = cfg["site"]["base_url"].rstrip("/")
-    rows = "".join(f'<li><a href="{f}">{e(t)}</a> <code>{base}/{f}</code> — {n} items</li>' for f, t, n in feeds)
+    desc = {f"{k}.xml": v.get("description", "") for k, v in cfg["topics"].items()}
+    desc["all.xml"] = "Every topic in one stream, without duplicates."
+    desc["digest.xml"] = "One short list per day with the top items. The calmest option."
+    cards = "".join(
+        f'<article><h3><a href="{f[:-4]}.html">{e(t)}</a></h3><p class="sum">{e(desc.get(f, ""))} '
+        f'<span style="color:var(--faint)">({n} {("day" if n == 1 else "days") if f == "digest.xml" else ("item" if n == 1 else "items")})</span></p>'
+        f'<div class="url"><code>{e(base)}/{f}</code><button data-copy="{e(base)}/{f}">Copy</button></div></article>'
+        for f, t, n in feeds)
+    bad = [n for n, h in health.items() if h["status"] == "error"]
+    okn = sum(h["status"] in ("ok", "not-modified") for h in health.values())
     hrows = "".join(
-        f"<tr><td>{e(n)}</td><td class='{e(h['status'])}'>{e(h['status'])}</td><td>{h.get('items', 0)}</td>"
-        f"<td>{e(h.get('last_ok') or '-')}</td><td>{e((h.get('error') or '')[:160])}</td></tr>"
+        f"<tr><td>{e(n)}</td><td class='st-{e(h['status'])}'>{e(h['status'])}</td><td>{h.get('items', 0)}</td>"
+        f"<td>{e((h.get('last_ok') or '-')[:16].replace('T', ' '))}</td><td>{e((h.get('error') or '')[:140])}</td></tr>"
         for n, h in sorted(health.items(), key=lambda x: (x[1]["status"] in ("ok", "not-modified"), x[0])))
-    path.write_text(f"""<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(cfg['site']['title'])}</title>
-<style>body{{font:15px/1.5 system-ui,sans-serif;max-width:900px;margin:2rem auto;padding:0 1rem;color:#222}}
-code{{font-size:12px;color:#666}}table{{border-collapse:collapse;width:100%;font-size:13px}}
-td,th{{border-bottom:1px solid #eee;padding:4px 6px;text-align:left}}.error{{color:#b00}}.ok{{color:#070}}
-.skipped{{color:#888}}</style>
-<h1>{e(cfg['site']['title'])}</h1><p>Updated {iso(now)}. Subscribe to any of these in your feed reader:</p>
-<ul>{rows}<li><a href="sources.opml">sources.opml</a> — raw source list for import</li></ul>
-<h2>Source health</h2><table><tr><th>Source</th><th>Status</th><th>New</th><th>Last OK</th><th>Error</th></tr>{hrows}</table>
-</html>""")
+    summary = f"Source health: {okn} working" + (f", {len(bad)} with errors" if bad else "")
+    body = f"""<div class="feeds">{cards}</div>
+<p class="lede" style="margin-top:1.4rem">To subscribe, copy an address above into your RSS reader.
+<a href="sources.opml">sources.opml</a> has the raw source list.</p>
+<details{" open" if bad else ""}><summary>{e(summary)}</summary><table><tr><th>Source</th><th>Status</th><th>New</th>
+<th>Last OK (UTC)</th><th>Error</th></tr>{hrows}</table></details>"""
+    path.write_text(page_shell(cfg, "Your feeds", "Read in the browser, or subscribe in any RSS reader.",
+                               "index.html", body, None, now, search=False), encoding="utf-8")
 
 
 # -------------------------------------------------------------------------- main
@@ -796,14 +965,19 @@ def run(cfg: dict, http: Http, state_dir: Path, out_dir: Path, now: dt.datetime 
         sel.sort(key=lambda x: x[0].first_seen, reverse=True)
         write_atom(out_dir / f"{name}.xml", f"{site['title']} — {t['title']}", t.get("description", ""),
                    f"{base}/{name}.xml", base, sel, scorer.sources, now)
+        write_feed_page(out_dir / f"{name}.html", cfg, t["title"], t.get("description", ""), f"{name}.xml",
+                        sel, scorer.sources, now)
         feeds.append((f"{name}.xml", t["title"], len(sel)))
     allsel = sorted(scored, key=lambda x: -decayed(x[0], max(v["rank"] for v in x[1].values())))[:cap]
     allsel.sort(key=lambda x: x[0].first_seen, reverse=True)
     write_atom(out_dir / "all.xml", f"{site['title']} — Everything", "All topics, deduplicated and ranked",
                f"{base}/all.xml", base, allsel, scorer.sources, now)
+    write_feed_page(out_dir / "all.html", cfg, "Everything", "Every topic in one stream, without duplicates.",
+                    "all.xml", allsel, scorer.sources, now)
     feeds.append(("all.xml", "Everything", len(allsel)))
-    write_digest(out_dir / "digest.xml", cfg, scored, scorer.sources, now)
-    feeds.append(("digest.xml", "Daily digest", cfg.get("digest", {}).get("days", 7)))
+    days = write_digest(out_dir / "digest.xml", cfg, scored, scorer.sources, now)
+    write_digest_page(out_dir / "digest.html", cfg, days, scorer.sources, now)
+    feeds.append(("digest.xml", "Daily digest", len(days)))
     write_opml(out_dir / "sources.opml", cfg)
     write_index(out_dir / "index.html", cfg, feeds, health, now)
     (out_dir / "health.json").write_text(json.dumps(health, indent=1, sort_keys=True))
