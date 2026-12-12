@@ -637,7 +637,12 @@ nav.tabs{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 1rem}
 nav.tabs a{font-size:.88rem;padding:.3rem .8rem;border-radius:999px;border:1px solid var(--line);color:var(--muted);background:var(--card)}
 nav.tabs a:hover{text-decoration:none;color:var(--text)}
 nav.tabs a.on{background:var(--text);border-color:var(--text);color:var(--bg)}
-.tools{display:flex;gap:.6rem;align-items:center;margin-bottom:1.6rem}
+.tools{display:flex;gap:.6rem;align-items:center;margin-bottom:.8rem}
+.filters{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 1.4rem}
+.filters .fchip{font-size:.8rem;padding:.28rem .75rem;border-radius:999px;border:1px solid var(--line);background:transparent;
+color:var(--muted);cursor:pointer}.filters .fchip span{color:var(--faint);margin-left:.15rem}
+.filters .fchip:hover{border-color:var(--faint);color:var(--text)}
+.filters .fchip.on{background:var(--accent);border-color:var(--accent);color:var(--card)}.filters .fchip.on span{color:inherit;opacity:.75}
 .tools input{flex:1;font:inherit;font-size:.95rem;padding:.55rem .85rem;border-radius:10px;border:1px solid var(--line);
 background:var(--card);color:var(--text);outline:none}
 .tools input:focus{border-color:var(--accent)}
@@ -673,13 +678,64 @@ td,th{border-bottom:1px solid var(--line);padding:.4rem .4rem;text-align:left;ve
 """
 
 FILTER_JS = """<script>
-const q=document.getElementById('q');
-q&&q.addEventListener('input',()=>{const v=q.value.toLowerCase().trim();
-document.querySelectorAll('[data-t]').forEach(a=>a.hidden=v&&!a.dataset.t.includes(v));
-document.querySelectorAll('section.day').forEach(s=>s.hidden=!s.querySelector('[data-t]:not([hidden])'));});
+(function(){
+const q=document.getElementById('q'), none=document.getElementById('none');
+const chips=[...document.querySelectorAll('.fchip[data-g]')], disc=document.querySelector('.fchip[data-disc]');
+const reset=document.querySelector('.fchip[data-all]');
+let st={g:[],d:false};
+try{st=Object.assign(st,JSON.parse(localStorage.getItem('radar-filters')||'{}'))}catch(e){}
+const avail=new Set(chips.map(c=>c.dataset.g));st.g=st.g.filter(g=>avail.has(g));
+function save(){try{localStorage.setItem('radar-filters',JSON.stringify(st))}catch(e){}}
+function apply(){
+  const v=q?q.value.toLowerCase().trim():'';const gs=new Set(st.g);let shown=0;
+  chips.forEach(c=>c.classList.toggle('on',gs.has(c.dataset.g)));
+  if(disc)disc.classList.toggle('on',st.d);
+  if(reset)reset.classList.toggle('on',!gs.size&&!st.d);
+  document.querySelectorAll('[data-t]').forEach(a=>{
+    const ok=(!v||a.dataset.t.includes(v))&&(!gs.size||(a.dataset.g||'').split(' ').some(g=>gs.has(g)))&&(!st.d||a.dataset.m==='1');
+    a.hidden=!ok;if(ok)shown++;});
+  document.querySelectorAll('section.day').forEach(s=>s.hidden=!s.querySelector('[data-t]:not([hidden])'));
+  if(none)none.hidden=shown>0||!document.querySelector('[data-t]');
+}
+chips.forEach(c=>c.onclick=()=>{const g=c.dataset.g;st.g=st.g.includes(g)?st.g.filter(x=>x!==g):[...st.g,g];save();apply()});
+if(disc)disc.onclick=()=>{st.d=!st.d;save();apply()};
+if(reset)reset.onclick=()=>{st={g:[],d:false};if(q)q.value='';save();apply()};
+q&&q.addEventListener('input',apply);apply();
 document.querySelectorAll('button[data-copy]').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(b.dataset.copy)
 .then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1500)})});
+})();
 </script>"""
+
+
+def slug(s: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
+
+
+def item_groups(it: Item, sources: dict) -> list[str]:
+    """Filter categories for an item: its sources' groups, plus Papers for any paper."""
+    gs = [sources.get(s, {}).get("group", "Other") for s in it.sources]
+    if it.kind == "paper":
+        gs.append("Papers")
+    return list(dict.fromkeys(gs))
+
+
+def filter_bar(cfg: dict, entries: list[tuple[Item, dict]], sources: dict) -> str:
+    """Toggle chips for source categories present on the page, with counts."""
+    e = html.escape
+    order = list(dict.fromkeys([s.get("group", "Other") for s in cfg["sources"]] + ["Papers", "Other"]))
+    counts: dict[str, int] = {}
+    for it, _ in entries:
+        for g in item_groups(it, sources):
+            counts[g] = counts.get(g, 0) + 1
+    if not entries:
+        return ""
+    btns = [f'<button class="fchip" data-all>All <span>{len(entries)}</span></button>']
+    btns += [f'<button class="fchip" data-g="{slug(g)}">{e(g)} <span>{counts[g]}</span></button>'
+             for g in order if counts.get(g)]
+    n_disc = sum(1 for it, _ in entries if it.mentions)
+    if n_disc:
+        btns.append(f'<button class="fchip" data-disc>💬 Discussed <span>{n_disc}</span></button>')
+    return f'<div class="filters" role="group" aria-label="Filter by type">{"".join(btns)}</div>'
 
 
 def day_label(d: dt.date, today: dt.date) -> str:
@@ -691,7 +747,7 @@ def day_label(d: dt.date, today: dt.date) -> str:
 
 
 def page_shell(cfg: dict, title: str, lede: str, active: str, body: str, rss: str | None, now: dt.datetime,
-               search: bool = True) -> str:
+               search: bool = True, filters: str = "") -> str:
     e = html.escape
     site = cfg["site"]["title"]
     tabs = [(f"{k}.html", v.get("short", k.replace("-", " ").title())) for k, v in cfg["topics"].items()]
@@ -707,7 +763,7 @@ def page_shell(cfg: dict, title: str, lede: str, active: str, body: str, rss: st
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)} · {e(site)}</title>{alt}
 <style>{PAGE_CSS}</style></head><body><div class="wrap">
 <header><p class="site"><a href="index.html">{e(site)}</a></p><h1>{e(title)}</h1><p class="lede">{e(lede)}</p></header>
-<nav class="tabs">{nav}</nav>{tools}<main>{body}</main>
+<nav class="tabs">{nav}</nav>{tools}{filters}<main>{body}{'<p id="none" class="empty" hidden>No items match these filters.</p>' if search else ''}</main>
 <footer>Updated {now:%d %b %Y, %H:%M} UTC</footer></div>{FILTER_JS}</body></html>"""
 
 
@@ -734,7 +790,8 @@ def card_html(it: Item, ev: dict, sources: dict, topic_order: list[str], topic_n
     else:
         details = f'<details><summary>Why it\'s here</summary>{why}</details>'
     data = e(f"{it.title} {it.summary} {src} {it.author} " + " ".join(m["who"] for m in it.mentions.values()).lower(), quote=True).lower()
-    return (f'<article data-t="{data}"><div class="meta"><span class="src">{e(src)}{extra}</span>{author}{kind}{chips}</div>'
+    g = " ".join(slug(x) for x in item_groups(it, sources))
+    return (f'<article data-t="{data}" data-g="{g}" data-m="{1 if it.mentions else 0}"><div class="meta"><span class="src">{e(src)}{extra}</span>{author}{kind}{chips}</div>'
             f'<h3><a href="{e(it.url)}">{e(it.title)}</a></h3>{sum_html}{details}</article>')
 
 
@@ -750,7 +807,8 @@ def write_feed_page(path: Path, cfg: dict, title: str, lede: str, rss: str, entr
         groups.setdefault(d, []).append(card_html(it, ev, sources, order, names))
     body = "".join(f'<section class="day"><h2 class="day">{day_label(d, today)}</h2>{"".join(c)}</section>'
                    for d, c in sorted(groups.items(), reverse=True)) or '<p class="empty">Nothing here yet.</p>'
-    path.write_text(page_shell(cfg, title, lede, path.name, body, rss, now), encoding="utf-8")
+    path.write_text(page_shell(cfg, title, lede, path.name, body, rss, now,
+                               filters=filter_bar(cfg, entries, sources)), encoding="utf-8")
 
 
 def write_digest_page(path: Path, cfg: dict, days: list[tuple[dt.date, list]], sources: dict, now: dt.datetime):
@@ -764,12 +822,14 @@ def write_digest_page(path: Path, cfg: dict, days: list[tuple[dt.date, list]], s
             disc = f" · 💬 {len(it.mentions)}" if it.mentions else ""
             tags = " · ".join(names.get(t, t) for t in sorted(ev, key=lambda t: -ev[t]["rank"]))
             data = e(f"{it.title} {it.summary} {src}".lower(), quote=True)
-            lis.append(f'<li data-t="{data}"><a href="{e(it.url)}">{e(it.title)}</a>'
+            g = " ".join(slug(x) for x in item_groups(it, sources))
+            lis.append(f'<li data-t="{data}" data-g="{g}" data-m="{1 if it.mentions else 0}"><a href="{e(it.url)}">{e(it.title)}</a>'
                        f'<div class="meta">{e(src)} · {e(tags)}{disc}</div><p>{e(it.summary[:220])}</p></li>')
         secs.append(f'<section class="day"><h2 class="day">{d:%A %d %B}</h2><ol class="digest">{"".join(lis)}</ol></section>')
     body = "".join(secs) or '<p class="empty">The first digest appears after the first full day of collecting.</p>'
     path.write_text(page_shell(cfg, "Daily digest", "The day's most important items across all topics, one list per day.",
-                               "digest.html", body, "digest.xml", now), encoding="utf-8")
+                               "digest.html", body, "digest.xml", now,
+                               filters=filter_bar(cfg, [x for _, top in days for x in top], sources)), encoding="utf-8")
 
 
 def write_atom(path: Path, title: str, subtitle: str, self_url: str, site_url: str,
