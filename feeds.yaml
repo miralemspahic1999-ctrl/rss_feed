@@ -1,0 +1,435 @@
+# AI Radar configuration
+# ----------------------------------------------------------------------------
+# Every source has: name (unique), type (rss | bluesky | hf_daily_papers | x_rsshub),
+# group (folder in the OPML), topics (its "home" topics), weight (quality multiplier).
+#
+#   topics:         items from this source count toward these topics even with no
+#                   keyword hits (they get scoring.home_topic_bonus). Leave the list in
+#                   place but set require_match: true for firehoses, so items must hit
+#                   keywords to get in.
+#   weight:         multiplies the final rank (1.0 = neutral, 1.5 = must-read).
+#   max_items:      newest N entries read per run.
+#   min_score:      overrides the topic's min_score for this source (stricter filter).
+#   exclude:        extra title regexes to drop for this source.
+#   kind:           article (default) | paper | social | discussion. Social and
+#                   discussion items that link to something already in the feed are
+#                   folded into it as "Discussed by…" and boost its rank.
+#
+# URLs marked "checked 2026-12" answered as valid feeds when this file was written.
+# Anything that breaks later shows up red on the generated index.html.
+
+site:
+  title: "AI Radar"
+  base_url: "https://YOUR-GITHUB-USERNAME.github.io/ai-radar"   # <- change after enabling Pages
+  user_agent: "ai-radar/1.0 (personal feed aggregator)"
+  max_age_days: 14          # ignore items older than this
+  max_items_per_feed: 150
+  half_life_hours: 72       # recency decay used when trimming feeds to max_items_per_feed
+  concurrency: 8
+
+digest:
+  timezone: "UTC"           # e.g. "Europe/Berlin" so each digest covers your calendar day
+  days: 7
+  items_per_day: 20
+
+scoring:
+  home_topic_bonus: 3.0     # what a trusted source gets for its home topics. Kept just below
+                            # the topics' min_score (4), so even trusted sources need one weak
+                            # keyword hit; that drops e.g. office-opening posts. Set to 4 to
+                            # let every post from a home source through.
+  social_weight: 0.6        # boost = social_weight * log2(1 + likes/points/upvotes/mentions)
+  social_boost_cap: 4.0
+  mention_bonus: 5          # each Bluesky/HN mention counts as this much engagement
+
+# Titles matching any of these are dropped everywhere.
+exclude:
+  - "we'?re hiring|job opening|now hiring|careers? at"
+  - "webinar|register now|sponsored|giveaway|discount code|% off"
+  - "\\bpodcast trailer\\b"
+
+# ---------------------------------------------------------------------------- topics
+# Keys are case-insensitive regexes matched as whole words. Title hits count double.
+topics:
+  safety:
+    title: "AI Safety & Alignment"
+    description: "Alignment, interpretability, evals, control, governance and risk"
+    min_score: 4
+    keywords:
+      "ai safety|safety research": 4
+      "alignment|aligned|misalign\\w*": 3
+      "emergent misalignment|alignment faking": 5
+      "mechanistic interpretability|mech ?interp": 5
+      "interpretab\\w*|explainab\\w*": 3
+      "sparse autoencoders?|SAEs?|transcoders?|circuit tracing|attribution graphs?|activation steering|linear probes?": 3
+      "reward hacking|specification gaming|goal misgeneralization": 4
+      "scheming|deceptive alignment|deception|sandbagging|evaluation awareness|situational awareness": 4
+      "scalable oversight|weak[- ]to[- ]strong|AI debate|debate protocols?|amplified oversight": 4
+      "ai control|control evaluations?|untrusted monitoring": 4
+      "chain[- ]of[- ]thought monitor\\w*|cot monitor\\w*|cot faithfulness|faithfulness": 4
+      "red[- ]?team\\w*|jailbreak\\w*|prompt injection": 3
+      "dangerous capabilit\\w*|frontier safety framework|responsible scaling|preparedness framework|safety cases?": 4
+      "model organisms?|sleeper agents?|backdoors?|data poisoning": 3
+      "sycophan\\w*|honesty|truthful\\w*|hallucinat\\w*": 2
+      "corrigib\\w*|power[- ]seeking|self[- ]exfiltrat\\w*|exfiltrat\\w*|shutdown resistance": 4
+      "existential risk|x-risk|catastrophic risks?|loss of control|AI takeover": 4
+      "superalignment|superintelligence": 3
+      "biosecurity|bioweapons?|CBRN|uplift (studies|trials?)": 3
+      "cyber ?(offense|attacks?|capabilit\\w*)|vulnerabilit\\w*": 2
+      "unlearning|steganograph\\w*|collusion": 3
+      "model welfare|ai welfare|moral patienthood": 3
+      "constitutional ai|constitution|model spec|RLHF|reward models?": 2
+      "AISI|AI Security Institute|AI Safety Institute|CAISI": 3
+      "ai governance|ai policy|ai regulation|AI Act|SB ?\\d+|AB ?\\d+|executive order|export controls?|compute governance": 2
+      "evals?|evaluations?|benchmarks? contamination": 1
+
+  frontier:
+    title: "Frontier AI (state of the art)"
+    description: "New models, capabilities, research results and compute trends"
+    min_score: 4
+    keywords:
+      "frontier models?|frontier ai|frontier lab\\w*": 3
+      "state[- ]of[- ]the[- ]art|SOTA|new record": 2
+      "reasoning models?|test[- ]time compute|inference[- ]time scaling|thinking models?": 3
+      "scaling laws?|compute[- ]optimal|scaling": 2
+      "pre-?training|post-?training|mid-?training|fine-?tuning|distillation": 2
+      "reinforcement learning|RLVR|RL environments?|self-?play": 2
+      "agents?|agentic|computer use|tool use|coding agents?": 2
+      "mixture[- ]of[- ]experts|MoE|long[- ]context|world models?|multimodal|diffusion": 1.5
+      "open[- ]weights?|open[- ]source models?": 2
+      "introducing|launch(es|ed)?|release[sd]?|now available|system card|model card|technical report": 2
+      "GPT-?\\d[\\w.]*|o[1-9](-\\w+)?|Claude|Gemini|Llama|Qwen|DeepSeek|Mistral|Grok|Kimi|GLM|Gemma|Phi-?\\d": 2
+      "SWE-?bench|ARC-AGI-?\\d?|GPQA|Humanity'?s Last Exam|HLE|FrontierMath|time horizons?|Terminal-?Bench|METR": 3
+      "LLMs?|large language models?|foundation models?|transformers?": 1
+      "AGI|automated (ai )?research|recursive self-improvement|AI R&D": 3
+      "GPUs?|TPUs?|datacenters?|data centers?|training runs?|FLOPs?|compute": 1.5
+
+# --------------------------------------------------------------------------- sources
+sources:
+
+  # ---------------- Frontier labs (official) ----------------
+  - name: openai
+    label: OpenAI News
+    url: https://openai.com/news/rss.xml                      # checked 2026-12
+    group: Labs
+    topics: [frontier]
+    weight: 1.3
+    exclude: ["customer story|how .* uses (chatgpt|openai)"]
+
+  - name: anthropic-news
+    label: Anthropic News
+    # Anthropic has no official feed; this community feed is scraped hourly.
+    url: https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_anthropic_news.xml
+    group: Labs
+    topics: [frontier, safety]
+    weight: 1.3
+
+  - name: anthropic-research
+    label: Anthropic Research
+    url: https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_anthropic_research.xml
+    group: Labs
+    topics: [frontier, safety]
+    weight: 1.5
+
+  - name: anthropic-red-team
+    label: Anthropic Frontier Red Team
+    url: https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_anthropic_red.xml
+    group: Labs
+    topics: [safety]
+    weight: 1.4
+
+  - name: deepmind
+    label: Google DeepMind
+    url: https://deepmind.google/blog/rss.xml                 # checked 2026-12
+    group: Labs
+    topics: [frontier]
+    weight: 1.3
+
+  - name: deepmind-safety
+    label: DeepMind Safety Research
+    url: https://deepmindsafetyresearch.medium.com/feed       # checked 2026-12
+    group: Labs
+    topics: [safety]
+    weight: 1.5
+
+  - name: google-research
+    label: Google Research
+    url: https://research.google/blog/rss/                    # checked 2026-12
+    group: Labs
+    topics: [frontier]
+    require_match: true                                       # broad blog: keyword-filtered
+    weight: 1.0
+
+  - name: meta-ai
+    label: AI at Meta
+    url: https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_meta_ai.xml
+    group: Labs
+    topics: [frontier]
+    weight: 1.1
+
+  - name: mistral
+    label: Mistral AI
+    url: https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_mistral.xml
+    group: Labs
+    topics: [frontier]
+    weight: 1.0
+
+  - name: huggingface-blog
+    label: Hugging Face Blog
+    url: https://huggingface.co/blog/feed.xml                 # checked 2026-12
+    group: Labs
+    topics: [frontier]
+    require_match: true
+    weight: 0.9
+
+  # ---------------- Safety & evals organisations ----------------
+  - name: alignment-forum
+    label: AI Alignment Forum
+    url: https://www.alignmentforum.org/feed.xml              # checked 2026-12
+    group: Safety research
+    topics: [safety]
+    weight: 1.4
+    max_items: 40
+
+  - name: lesswrong-curated
+    label: LessWrong (curated)
+    url: https://www.lesswrong.com/feed.xml?view=curated-rss  # checked 2026-12
+    group: Safety research
+    topics: [safety]
+    require_match: true                                       # curated includes non-AI posts
+    weight: 1.1
+
+  - name: metr
+    label: METR
+    url: https://metr.org/feed.xml                            # checked 2026-12
+    group: Safety research
+    topics: [safety, frontier]
+    weight: 1.5
+
+  - name: redwood
+    label: Redwood Research
+    url: https://blog.redwoodresearch.org/feed                # checked 2026-12
+    group: Safety research
+    topics: [safety]
+    weight: 1.4
+
+  - name: uk-aisi
+    label: UK AI Security Institute
+    url: https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_aisi.xml
+    group: Safety research
+    topics: [safety]
+    weight: 1.4
+
+  - name: far-ai
+    label: FAR.AI
+    url: https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_far_ai.xml
+    group: Safety research
+    topics: [safety]
+    weight: 1.2
+
+  - name: goodfire
+    label: Goodfire (interpretability)
+    url: https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_goodfire.xml
+    group: Safety research
+    topics: [safety]
+    weight: 1.2
+
+  - name: transluce
+    label: Transluce
+    url: https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_transluce.xml
+    group: Safety research
+    topics: [safety]
+    weight: 1.2
+
+  - name: timaeus
+    label: Timaeus
+    url: https://raw.githubusercontent.com/Olshansk/rss-feeds/main/feeds/feed_timaeus.xml
+    group: Safety research
+    topics: [safety]
+    weight: 1.1
+
+  - name: ai-futures
+    label: AI Futures Project
+    url: https://blog.aifutures.org/feed
+    group: Safety research
+    topics: [safety, frontier]
+    weight: 1.2
+
+  - name: epoch
+    label: Epoch AI
+    url: https://epoch.ai/atom.xml                            # checked 2026-12
+    group: Safety research
+    topics: [frontier]
+    weight: 1.3
+
+  # ---------------- Newsletters & individual writers ----------------
+  - name: import-ai
+    label: Import AI (Jack Clark)
+    url: https://importai.substack.com/feed                   # checked 2026-12
+    group: Newsletters & people
+    topics: [frontier, safety]
+    weight: 1.4
+
+  - name: aisn
+    label: AI Safety Newsletter (CAIS)
+    url: https://newsletter.safe.ai/feed                      # checked 2026-12
+    group: Newsletters & people
+    topics: [safety]
+    weight: 1.4
+
+  - name: transformer
+    label: Transformer (Shakeel Hashim)
+    url: https://www.transformernews.ai/feed                  # checked 2026-12
+    group: Newsletters & people
+    topics: [safety]
+    weight: 1.2
+
+  - name: zvi
+    label: Don't Worry About the Vase (Zvi)
+    url: https://thezvi.substack.com/feed                     # checked 2026-12
+    group: Newsletters & people
+    topics: [safety, frontier]
+    weight: 1.0
+
+  - name: interconnects
+    label: Interconnects (Nathan Lambert)
+    url: https://www.interconnects.ai/feed                    # checked 2026-12
+    group: Newsletters & people
+    topics: [frontier]
+    weight: 1.3
+
+  - name: simon-willison
+    label: Simon Willison
+    url: https://simonwillison.net/atom/everything/           # checked 2026-12
+    group: Newsletters & people
+    topics: [frontier]
+    require_match: true                                       # many short posts a day
+    weight: 1.0
+    max_items: 40
+
+  - name: latent-space
+    label: Latent Space / AINews
+    url: https://www.latent.space/feed                        # checked 2026-12
+    group: Newsletters & people
+    topics: [frontier]
+    weight: 1.0
+
+  - name: dwarkesh
+    label: Dwarkesh Podcast
+    url: https://www.dwarkesh.com/feed                        # checked 2026-12
+    group: Newsletters & people
+    topics: [frontier, safety]
+    weight: 1.1
+
+  - name: lilian-weng
+    label: Lil'Log (Lilian Weng)
+    url: https://lilianweng.github.io/index.xml
+    group: Newsletters & people
+    topics: [frontier, safety]
+    weight: 1.3
+
+  - name: raschka
+    label: Ahead of AI (Sebastian Raschka)
+    url: https://magazine.sebastianraschka.com/feed
+    group: Newsletters & people
+    topics: [frontier]
+    weight: 1.1
+
+  - name: helen-toner
+    label: Rising Tide (Helen Toner)
+    url: https://helentoner.substack.com/feed
+    group: Newsletters & people
+    topics: [safety]
+    weight: 1.2
+
+  - name: miles-brundage
+    label: Miles Brundage
+    url: https://milesbrundage.substack.com/feed
+    group: Newsletters & people
+    topics: [safety]
+    weight: 1.2
+
+  # ---------------- Papers ----------------
+  - name: hf-daily-papers
+    label: Hugging Face Daily Papers
+    type: hf_daily_papers
+    group: Papers
+    topics: [frontier]
+    min_upvotes: 15                 # community-curated; raise to 30+ for fewer, stronger papers
+    weight: 1.1
+
+  - name: arxiv-safety
+    label: arXiv (safety query)
+    # arXiv API search on titles/abstracts, newest first. Precise, low volume.
+    url: >-
+      https://export.arxiv.org/api/query?search_query=%28cat:cs.AI+OR+cat:cs.LG+OR+cat:cs.CL+OR+cat:cs.CR%29+AND+%28abs:%22AI+safety%22+OR+abs:%22alignment%22+OR+abs:%22interpretability%22+OR+abs:%22reward+hacking%22+OR+abs:%22scheming%22+OR+abs:%22jailbreak%22+OR+abs:%22scalable+oversight%22+OR+abs:%22sandbagging%22+OR+abs:%22dangerous+capabilities%22%29&sortBy=submittedDate&sortOrder=descending&max_results=60
+    group: Papers
+    kind: paper
+    topics: [safety]
+    require_match: true
+    min_score: 6                    # needs several strong safety terms, or social buzz
+    weight: 0.9
+    max_items: 60
+
+  - name: arxiv-firehose
+    label: arXiv cs.AI + cs.LG + cs.CL
+    url: https://rss.arxiv.org/rss/cs.AI+cs.LG+cs.CL         # checked 2026-12 (cs.AI)
+    group: Papers
+    kind: paper
+    topics: [frontier, safety]
+    require_match: true
+    min_score: 8                    # hundreds a day: only strongly on-topic or socially boosted
+    weight: 0.7
+    max_items: 400
+
+  # ---------------- Social: Bluesky (free, no API key) ----------------
+  - name: bsky-ai-starter-pack
+    label: Bluesky "AI Bluesky" starter pack (Chris Painter, METR)
+    type: bluesky
+    starter_pack: https://bsky.app/starter-pack/chris.bsky.social/3lbefurb2xh2u
+    group: Social
+    kind: social
+    topics: [safety, frontier]
+    require_match: true             # people post about other things too
+    min_likes: 15
+    weight: 0.9
+
+  - name: bsky-people
+    label: Bluesky — selected researchers
+    type: bluesky
+    handles:
+      - sleepinyourhat.bsky.social    # Sam Bowman (Anthropic)
+      - chris.bsky.social             # Chris Painter (METR)
+      - tom4everitt.bsky.social       # Tom Everitt (Google DeepMind)
+      - yaringal.bsky.social          # Yarin Gal (Oxford / UK AISI)
+      - gleave.me                     # Adam Gleave (FAR.AI)
+      - dhadfieldmenell.bsky.social   # Dylan Hadfield-Menell (MIT)
+      - simonwillison.net             # Simon Willison
+    group: Social
+    kind: social
+    topics: [safety, frontier]
+    require_match: true
+    min_likes: 5
+    weight: 1.0
+
+  # ---------------- Social: X / Twitter (optional, needs your own RSSHub) ----------------
+  # X has no RSS. RSSHub's X route needs an X account auth_token or API keys.
+  # Set the RSSHUB_BASE secret (e.g. https://rsshub.example.com) and enable this.
+  - name: x-people
+    label: X — selected researchers (via RSSHub)
+    type: x_rsshub
+    enabled: false
+    handles: [janleike, ch402, NeelNanda5, jackclarkSF, karpathy, ESYudkowsky, sleepinyourhat, Miles_Brundage]
+    group: Social
+    topics: [safety, frontier]
+    require_match: true
+    weight: 0.9
+
+  # ---------------- Community discussion ----------------
+  - name: hacker-news
+    label: Hacker News (100+ points)
+    url: https://hnrss.org/newest?q=OpenAI+OR+Anthropic+OR+DeepMind+OR+LLM+OR+%22AI+safety%22+OR+alignment+OR+Claude+OR+Gemini+OR+GPT&points=100&count=50
+    group: Community
+    kind: discussion
+    topics: [frontier, safety]
+    require_match: true
+    weight: 0.8
