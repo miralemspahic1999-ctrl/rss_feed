@@ -20,7 +20,7 @@
 
 site:
   title: "AI Radar"
-  base_url: "https://github.com/miralemspahic1999-ctrl/rss_feed"   # <- change after enabling Pages
+  base_url: "https://miralemspahic1999-ctrl.github.io/rss_feed"  # <- change after enabling Pages
   user_agent: "ai-radar/1.0 (personal feed aggregator)"
   max_age_days: 14          # ignore items older than this
   max_items_per_feed: 150
